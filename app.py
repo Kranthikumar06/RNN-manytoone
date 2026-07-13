@@ -185,18 +185,137 @@ if (not os.path.exists(MODEL_PATH)) or (not os.path.exists(TOKENIZER_PATH)):
 # Streamlit UI
 # ----------------------------
 
-st.title("Spam Detection using Simple RNN")
+st.set_page_config(
+    page_title="Spam Detection",
+    page_icon="📱",
+    layout="wide"
+)
 
-st.write("Many-to-One RNN for SMS Spam Detection")
+st.title("📱 Spam Detection using Simple RNN")
+st.markdown("---")
 
-message = st.text_area("Enter your SMS")
-
-if st.button("Predict"):
-
-    if message.strip() == "":
-        st.warning("Please enter a message.")
+# Sidebar
+with st.sidebar:
+    st.header("About")
+    st.info(
+        """
+        This app uses a Simple RNN (Recurrent Neural Network) 
+        to classify SMS messages as Spam or Ham (legitimate).
+        
+        **Model Architecture:**
+        - Embedding Layer
+        - Simple RNN Layer
+        - Dense Layers
+        """
+    )
+    
+    st.header("Model Status")
+    if os.path.exists(MODEL_PATH) and os.path.exists(TOKENIZER_PATH):
+        st.success("✅ Model is ready")
     else:
-        label, probability = predict_spam(message)
+        st.warning("⚠️ Model not found. Training required.")
 
-        st.success(f"Prediction : {label}")
-        st.write(f"Confidence : {probability * 100:.2f}%")
+# Initialize session state for message
+if 'message' not in st.session_state:
+    st.session_state.message = ""
+
+# Example messages
+spam_example = "FREE entry to win a prize! Call now and claim your reward. Limited time offer!"
+ham_example = "Hey, are we still meeting for lunch tomorrow at 12pm?"
+
+# Main content
+col1, col2 = st.columns([2, 1])
+
+with col1:
+    st.subheader("Enter Your Message")
+    message = st.text_area(
+        "Type or paste your SMS message here:",
+        height=150,
+        placeholder="Example: Congratulations! You've won a free prize. Click here to claim...",
+        value=st.session_state.message
+    )
+    
+    col_btn1, col_btn2, col_btn3 = st.columns(3)
+    with col_btn1:
+        predict_button = st.button("🔍 Predict", type="primary", use_container_width=True)
+    with col_btn2:
+        clear_button = st.button("🗑️ Clear", use_container_width=True)
+    with col_btn3:
+        example_button = st.button("📝 Load Example", use_container_width=True)
+
+with col2:
+    st.subheader("Quick Examples")
+    st.markdown("**Try these examples:**")
+    
+    if st.button("🚫 Spam Example", use_container_width=True):
+        st.session_state.message = spam_example
+        st.rerun()
+    if st.button("✅ Ham Example", use_container_width=True):
+        st.session_state.message = ham_example
+        st.rerun()
+
+# Handle button clicks
+if clear_button:
+    st.session_state.message = ""
+    st.rerun()
+
+if example_button:
+    st.session_state.message = spam_example
+    st.rerun()
+
+# Prediction
+if predict_button:
+    if message.strip() == "":
+        st.warning("⚠️ Please enter a message to classify.")
+    else:
+        try:
+            label, probability = predict_spam(message)
+            
+            st.markdown("---")
+            st.subheader("Prediction Result")
+            
+            # Create result cards
+            result_col1, result_col2 = st.columns(2)
+            
+            with result_col1:
+                if label == "Spam":
+                    st.error(f"## 🚫 {label}")
+                else:
+                    st.success(f"## ✅ {label}")
+            
+            with result_col2:
+                confidence = probability * 100
+                if label == "Spam":
+                    st.metric("Confidence", f"{confidence:.2f}%", delta="Spam detected")
+                else:
+                    st.metric("Confidence", f"{confidence:.2f}%", delta="Legitimate message")
+            
+            # Progress bar for confidence
+            progress_value = float(probability if label == "Spam" else 1 - probability)
+            st.progress(progress_value)
+            
+            # Additional info
+            st.markdown("---")
+            with st.expander("📊 View Details"):
+                st.write(f"**Original Message:**")
+                st.write(message)
+                st.write(f"\n**Cleaned Message:**")
+                st.write(clean_text(message))
+                st.write(f"\n**Prediction:** {label}")
+                st.write(f"**Probability:** {probability:.4f}")
+                st.write(f"**Confidence:** {confidence:.2f}%")
+                
+        except Exception as e:
+            st.error(f"❌ Error during prediction: {str(e)}")
+            st.info("💡 Make sure the model and tokenizer files are available.")
+
+# Footer
+st.markdown("---")
+st.markdown(
+    """
+    <div style='text-align: center; color: gray;'>
+        Built with Streamlit & TensorFlow | Simple RNN Spam Classifier
+    </div>
+    """,
+    unsafe_allow_html=True
+)
